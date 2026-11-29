@@ -29,6 +29,8 @@
 !/skills/readable-html/**
 !/skills/issue-desk/
 !/skills/issue-desk/**
+!/skills/review-desk/
+!/skills/review-desk/**
 
 # Synced skills stay local and are never tracked.
 /skills/synced/
