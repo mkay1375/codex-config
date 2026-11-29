@@ -145,6 +145,33 @@ class GenericReview(unittest.TestCase):
         self.assertEqual(sections['ITEM-0002']['body'], 'Digest experiment.')
         self.assertIn('Keep this note.', app.EXPORT.read_text())
 
+    def test_removed_group_does_not_block_draft_save_or_removal(self):
+        drafts = {'ITEM-0001': 'Keep this edited draft.', 'ITEM-0002': 'Keep this existing draft.'}
+        for ident, draft in drafts.items():
+            app.update_review(ident, draft, True, 0, 'Onboarding')
+        profile = self.profile()
+        app.save_profile('ideas', dict(profile, groups=['Retention']), profile['revision'])
+        self.assertEqual(self.profile()['groups'], ['Retention'])
+        current = self.review()
+        with self.assertRaisesRegex(ValueError, 'Choose one'):
+            app.update_review('ITEM-0001', current['draft'], True, current['version'])
+        with self.assertRaisesRegex(ValueError, 'must be text'):
+            app.update_review('ITEM-0001', current['draft'], False, current['version'], [])
+        for ident, draft in drafts.items():
+            current = self.review(ident)
+            group = 'Onboarding' if ident == 'ITEM-0001' else None
+            result = app.update_review(ident, draft, False, current['version'], group)
+            self.assertFalse(result['approved'])
+            self.assertEqual(result['draft'], draft)
+            self.assertEqual(result['selected_severity'], '')
+            self.assertTrue(result['processed'])
+            self.assertNotIn(f'#### {ident}', app.EXPORT.read_text())
+        app.initialize()
+        for ident, draft in drafts.items():
+            self.assertEqual(self.review(ident)['draft'], draft)
+            self.assertTrue(self.review(ident)['processed'])
+            self.assertFalse(self.review(ident)['approved'])
+
     def test_manifest_rejects_ambiguous_ids_and_heading_injection(self):
         raw = manifest()
         raw['collections'][0]['items'][1]['id'] = 'ITEM-0001'
@@ -185,6 +212,30 @@ class GenericReview(unittest.TestCase):
                 app.save_selection(doc['content'] + 'Another note.', doc['revision'])
         self.assertEqual(app.selection_document(), doc)
         self.assertEqual(self.review()['draft'], 'Keep the existing selection.')
+
+    def test_empty_state_literals_inside_items_and_notes_survive_later_additions(self):
+        original = 'Display the following empty-state messages:\nNo items approved yet.\nNo issues approved yet.\nKeep the next line.'
+        notes = '\n## Personal notes\n\nNo items approved yet.\nNo issues approved yet.\nKeep these notes.\n'
+        app.update_review('ITEM-0001', original, True, 0, 'Onboarding')
+        doc = app.selection_document()
+        app.save_selection(doc['content'] + notes, doc['revision'])
+        app.update_review('ITEM-0002', 'A later selected item.', True, 0, 'Retention')
+        with app.connect() as conn:
+            app.sync_selection(conn)
+        content = app.EXPORT.read_text()
+        self.assertIn(original, content)
+        self.assertTrue(content.endswith(notes))
+        self.assertEqual(self.review()['draft'], original)
+        app.initialize()
+        self.assertEqual(self.review()['draft'], original)
+
+    def test_complete_legacy_empty_document_is_cleaned_without_new_placeholders(self):
+        self.assertEqual(app.EXPORT.read_text(), app.HEADER)
+        legacy = app.LEGACY_HEADER + '\nNo issues approved yet.\n'
+        app.EXPORT.write_text(legacy)
+        app.update_review('ITEM-0001', 'Selected text.', True, 0, 'Onboarding')
+        self.assertNotIn('No issues approved yet.', app.EXPORT.read_text())
+        self.assertTrue(app.EXPORT.read_text().startswith(app.LEGACY_HEADER))
 
     def test_legacy_reports_coexist_and_ambiguous_collisions_fail(self):
         report = ('| ID | Severity | Area | Finding | Evidence anchor |\n'

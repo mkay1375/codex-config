@@ -272,7 +272,7 @@ def state(conn, ident):
 
 
 def selection_document():
-    content = EXPORT.read_text() if EXPORT.exists() else HEADER + '\nNo issues approved yet.\n'
+    content = EXPORT.read_text() if EXPORT.exists() else HEADER
     return dict(content=content, revision=hashlib.sha256(content.encode()).hexdigest())
 
 
@@ -375,7 +375,13 @@ def edit_selection(content, ident, draft, severity=None):
         sections, headings = selection_sections(content)
     if draft is None:
         return content
-    content = content.replace('No issues approved yet.\n', '').replace('No items approved yet.\n', '')
+    # Remove an old app placeholder only when it is the entire generated document.
+    # The same literal lines may be meaningful original content or personal notes.
+    old_header = '# Selected issues\n\n<!-- Managed by issue-review. Only explicitly approved drafts appear here. -->\n'
+    empty_documents = {header + '\n' + message + '\n': header
+                       for header in (HEADER, LEGACY_HEADER, old_header)
+                       for message in ('No issues approved yet.', 'No items approved yet.')}
+    content = empty_documents.get(content, content)
     sections, headings = selection_sections(content)
     project = ISSUES[ident]['project']
     collection = next((h for h in headings if h[2] == 2 and h[3] == project), None)
@@ -456,8 +462,8 @@ def validate_draft(ident, draft):
 
 
 def update_review(ident, draft, approve, version, severity=None):
-    if severity is not None and severity != '' and severity not in profile_for(ISSUES[ident]['project'])['groups']:
-        raise ValueError('Choose one of this collection’s groups, or leave the item ungrouped.')
+    if severity is not None and not isinstance(severity, str):
+        raise ValueError('The selected group must be text, or empty for an ungrouped item.')
     if not isinstance(draft, str) or len(draft) > MAX_ITEM_CHARS:
         raise ValueError(f'Draft must be text at most {MAX_ITEM_CHARS:,} characters.')
     if approve:
@@ -468,6 +474,11 @@ def update_review(ident, draft, approve, version, severity=None):
         if current['version'] != version:
             raise ValueError('This issue changed. Reload it before saving. Your edits have been kept in the editor.')
         severity = current['selected_severity'] if severity is None else severity
+        if severity and severity not in profile_for(ISSUES[ident]['project'])['groups']:
+            if approve:
+                raise ValueError('Choose one of this collection’s groups, or leave the item ungrouped.')
+            # A removed group must not prevent saving a draft or removing a selection.
+            severity = ''
         content = edit_selection(migrate_selection(selection_document()['content']), ident, draft if approve else None, severity)
         validate_selection_size(content)
         conn.execute('INSERT INTO selection_severity VALUES (?,?) ON CONFLICT(id) DO UPDATE SET severity=excluded.severity', (ident, severity))
@@ -683,7 +694,7 @@ def initialize():
                 COLLECTIONS[row['id']].update(validate_profile(json.loads(row['content'])))
         if not EXPORT.exists():
             # Bootstrap from existing approved reviews only if there is no selected file.
-            content = HEADER + '\nNo issues approved yet.\n'
+            content = HEADER
             for row in conn.execute('SELECT * FROM reviews WHERE approved=1'):
                 if row['id'] in ISSUES:
                     content = edit_selection(content, row['id'], row['draft'])
