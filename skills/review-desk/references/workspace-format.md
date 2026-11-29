@@ -42,7 +42,9 @@ Use `groups: []`, `group_label: ""`, `grouping_prompt: ""`, and each item's `gro
 
 ## Stable identity and safe updates
 
-`source_key` identifies the same source item across imports; it is not a content hash or a changing summary. Use an existing source record ID when available, or assign a durable key and retain it in the workspace. Match revised material back to those keys or existing IDs. If identity is ambiguous, resolve it before importing. Duplicate text can be two distinct items and must not be collapsed automatically.
+`source_key` identifies the same source item across imports; it is not a content hash or a changing summary. Use an existing source record ID when available, or assign a durable key and retain it in the workspace. Match revised material back to those keys or existing IDs. An existing ID with a source key cannot be assigned a different source key; create a new item for unrelated material. An update by known ID may omit the key and keeps its original identity. If identity is ambiguous, resolve it before importing. Duplicate text can be two distinct items and must not be collapsed automatically.
+
+The helper retains a monotonic `next_item_number` watermark and also reserves IDs found in existing review storage and the selected file. Deleting an item does not release its ID for unrelated content. An explicit historical ID absent from the manifest is rejected; restore its original manifest record from backup when recovering that same item.
 
 The helper merges collections by collection ID and items by existing item ID or `source_key`, keeps omitted collections/items, and rejects conflicting identities. Updating an item's body retains its ID, so discussion, draft, selection, and processed history remain attached; the app flags changed source content as stale. It never deletes review history, modifies source files, or approves anything. It preserves one previous manifest as `.review-desk/workspace.previous.json` when content changes.
 
@@ -56,7 +58,9 @@ python3 <skill-directory>/scripts/prepare.py --root <workspace-folder> --input <
 python3 <skill-directory>/scripts/server.py --root <workspace-folder> --validate-only
 ```
 
-Use `new` only when no manifest exists. On a revision conflict, reread the current workspace and merge with it; do not bypass the conflict by dropping the expected revision. The helper validates before an atomic replacement and leaves the old manifest intact on failure. Delete temporary conversion files when no longer needed; they can contain private input.
+Pass the same `--data-dir` and `--output` options used by an existing server, when customized, so the helper can reserve historical IDs from that storage without changing it.
+
+Use `new` only when no manifest exists. On a revision conflict, reread the current workspace and merge with it; do not bypass the conflict by dropping the expected revision. The helper validates the merged data and its serialized UTF-8 size (at most 20 MB) before an atomic replacement and leaves the old manifest and backup intact on failure, including a failed dry run. Delete temporary conversion files when no longer needed; they can contain private input.
 
 Removing items or collections is a separate, explicit edit requested by the user, not a side effect of an import. Keep IDs stable when performing it and preserve the database and selected output.
 

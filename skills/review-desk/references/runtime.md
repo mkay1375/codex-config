@@ -4,6 +4,8 @@ Use Python 3.10+ and a free loopback port. Browsing and review storage work with
 
 The server requires Host/Origin checks and a session token for writes, escapes input HTML, and serves a fixed asset allowlist. It has no multi-user authentication: keep it on localhost. No external assets or analytics are loaded.
 
+Each item body and draft supports up to 1,000,000 characters. Prepared workspace and selected Markdown files support up to 20 MB of UTF-8 text. If source material exceeds these bounds, ask the user how to scope or split it; never silently truncate or omit it.
+
 ## Storage
 
 - Input prepared by Codex: `<root>/.review-desk/workspace.json`.

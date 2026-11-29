@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import tempfile
+from urllib.parse import quote
 
 
 NEW_REVISION = 'new'
@@ -35,7 +37,10 @@ def merge_document(current, incoming, reserved_ids=()):
     seen_collections = set()
     used_ids = {item['id'] for collection in result['collections'] for item in collection['items']} | set(reserved_ids)
     owners = {item['id']: collection['id'] for collection in result['collections'] for item in collection['items']}
-    next_number = max([int(ident[5:]) for ident in used_ids if re.fullmatch(r'ITEM-\d+', ident)] or [0]) + 1
+    watermark = result.get('next_item_number', 1)
+    if type(watermark) is not int or watermark < 1:
+        raise ValueError('next_item_number must be a positive integer.')
+    next_number = max(watermark, max([int(ident[5:]) for ident in used_ids if re.fullmatch(r'ITEM-\d+', ident)] or [0]) + 1)
     for collection in incoming['collections']:
         if not isinstance(collection, dict) or not isinstance(collection.get('id'), str) or not isinstance(collection.get('items'), list):
             raise ValueError('Each prepared collection needs an id and items list.')
@@ -61,7 +66,7 @@ def merge_document(current, incoming, reserved_ids=()):
                 raise ValueError('Each prepared item must be an object.')
             item = copy.deepcopy(raw_item)
             key, ident = item.get('source_key'), item.get('id')
-            if key is not None and (not isinstance(key, str) or not key.strip() or len(key) > 2000):
+            if 'source_key' in item and (not isinstance(key, str) or not key.strip() or len(key) > 2000):
                 raise ValueError('source_key must be a nonempty stable text key, at most 2,000 characters.')
             if key and key in seen_sources:
                 raise ValueError(f'Duplicate prepared source_key in {collection_id}: {key}')
@@ -81,6 +86,11 @@ def merge_document(current, incoming, reserved_ids=()):
                 next_number += 1
             if not isinstance(ident, str):
                 raise ValueError('Item IDs must be text.')
+            if ident in reserved_ids and ident not in owners:
+                raise ValueError(f'Item {ident} belongs to saved review history; do not assign it to a new source.')
+            existing_item = by_id.get(ident)
+            if existing_item and key and existing_item.get('source_key') and existing_item['source_key'] != key:
+                raise ValueError(f'Item {ident} belongs to a different source_key; do not transfer its review history.')
             if ident in seen_ids:
                 raise ValueError(f'Duplicate prepared item: {ident}')
             seen_ids.add(ident)
@@ -102,10 +112,34 @@ def merge_document(current, incoming, reserved_ids=()):
         else:
             result['collections'].append(merged)
         by_collection[collection_id] = merged
+    result['next_item_number'] = max(next_number, max([int(ident[5:]) for ident in used_ids if re.fullmatch(r'ITEM-\d+', ident)] or [0]) + 1)
     return result
 
 
-def prepare(root, incoming, expected_revision=None, dry_run=False):
+def historical_ids(root, data_dir=None, output=None):
+    """Read existing storage without creating a database or changing review state."""
+    data = Path(data_dir).expanduser().resolve() if data_dir else root / ('.issue-desk' if (root / '.issue-desk' / 'review.sqlite3').exists() else '.review-desk')
+    selected = Path(output).expanduser().resolve() if output else root / ('selected-issues.md' if (root / 'selected-issues.md').exists() else 'selected-items.md')
+    ids = set()
+    database = data / 'review.sqlite3'
+    if database.exists():
+        try:
+            connection = sqlite3.connect('file:' + quote(str(database), safe='/') + '?mode=ro', uri=True)
+            try:
+                tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                for table, column in (('reviews', 'id'), ('messages', 'issue'), ('processing', 'id'), ('selection_severity', 'id')):
+                    if table in tables:
+                        ids.update(row[0] for row in connection.execute(f'SELECT {column} FROM {table}') if isinstance(row[0], str))
+            finally:
+                connection.close()
+        except sqlite3.Error as exc:
+            raise ValueError('Could not read existing review identities safely; resolve the storage error before importing.') from exc
+    if selected.exists():
+        ids.update(re.findall(r'(?:^#{3,4} +|<!-- (?:issue-desk|review-desk):end )([A-Z][A-Z0-9-]*-\d+)(?=\s|$)', selected.read_text(), re.MULTILINE))
+    return ids
+
+
+def prepare(root, incoming, expected_revision=None, dry_run=False, data_dir=None, output=None):
     root = Path(root).expanduser().resolve()
     folder = root / '.review-desk'
     path = folder / 'workspace.json'
@@ -126,11 +160,14 @@ def prepare(root, incoming, expected_revision=None, dry_run=False):
         if current is not None:
             validate(current)
         legacy_items, legacy_projects = runtime.load_reports(root)
-        result = merge_document(current, incoming, legacy_items)
+        reserved = set(legacy_items) | historical_ids(root, data_dir, output)
+        result = merge_document(current, incoming, reserved)
         items, _, collections = validate(result)
         if set(collections).intersection(project['id'] for project in legacy_projects) or set(items).intersection(legacy_items):
             raise ValueError('Prepared collections overlap existing audit reports. Use distinct collection and item IDs.')
         raw = (json.dumps(result, ensure_ascii=False, indent=2) + '\n').encode()
+        if len(raw) > runtime.MAX_WORKSPACE_BYTES:
+            raise ValueError('Prepared workspace must be smaller than 20 MB.')
         summary = {'path': str(path), 'collections': len(result['collections']),
                    'items': sum(len(c['items']) for c in result['collections']), 'revision': revision(raw)}
         if dry_run:
@@ -161,10 +198,12 @@ def main():
     parser.add_argument('--input', type=Path, required=True, help='Internal JSON prepared by Codex, not a required user input format')
     parser.add_argument('--expected-revision', help='SHA-256 of the previous manifest, or new if none exists')
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--data-dir', type=Path, help='Existing review storage used by the server; read only to reserve IDs')
+    parser.add_argument('--output', type=Path, help='Existing selected file used by the server; read only to reserve IDs')
     args = parser.parse_args()
     try:
         incoming = json.loads(args.input.read_text())
-        print(json.dumps(prepare(args.root, incoming, args.expected_revision, args.dry_run)))
+        print(json.dumps(prepare(args.root, incoming, args.expected_revision, args.dry_run, args.data_dir, args.output)))
     except (ValueError, OSError) as exc:
         parser.exit(1, f'Input preparation failed: {exc}\n')
 

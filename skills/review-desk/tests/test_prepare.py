@@ -1,7 +1,8 @@
-import copy
 import importlib.util
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 
@@ -74,6 +75,51 @@ class Preparation(unittest.TestCase):
             prepare.prepare(self.root, document(conflict), first['revision'])
         self.assertEqual(json.loads(self.path.read_text()), current)
 
+    def test_existing_id_cannot_be_reassigned_to_a_different_source(self):
+        first = prepare.prepare(self.root, document(collection(keys=('one',))), 'new')
+        before = self.path.read_bytes()
+        original = json.loads(before)['collections'][0]['items'][0]
+        changed = collection(keys=('unrelated-source',))
+        changed['items'][0]['id'] = original['id']
+        with self.assertRaisesRegex(ValueError, 'different source_key'):
+            prepare.prepare(self.root, document(changed), first['revision'])
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse((self.path.parent/'workspace.previous.json').exists())
+        # An explicit known ID can still update content without restating its key.
+        changed['items'][0].pop('source_key')
+        changed['items'][0]['body'] = 'Updated text for the same original item.'
+        second = prepare.prepare(self.root, document(changed), first['revision'])
+        updated = json.loads(self.path.read_text())['collections'][0]['items'][0]
+        self.assertEqual(updated['id'], original['id'])
+        self.assertEqual(updated['source_key'], original['source_key'])
+        self.assertEqual(updated['body'], changed['items'][0]['body'])
+        # Null is not an identity-erasure loophole.
+        changed['items'][0]['source_key'] = None
+        with self.assertRaisesRegex(ValueError, 'nonempty stable text key'):
+            prepare.prepare(self.root, document(changed), second['revision'])
+        self.assertEqual(json.loads(self.path.read_text())['collections'][0]['items'][0], updated)
+
+    def test_oversized_serialized_workspace_rejected_before_dry_run_or_write(self):
+        first = prepare.prepare(self.root, document(collection(keys=('one',))), 'new')
+        revised = collection(keys=('one',))
+        revised['items'][0]['body'] = 'A deliberate update establishes a previous backup.'
+        second = prepare.prepare(self.root, document(revised), first['revision'])
+        before = self.path.read_bytes()
+        backup = (self.path.parent/'workspace.previous.json').read_bytes()
+        oversized = collection(keys=tuple(f'large-{index}' for index in range(11)))
+        # Every item is within its character limit, but UTF-8 bytes exceed 20 MB.
+        for item in oversized['items']:
+            item['body'] = 'ی' * 1_000_000
+        runtime = prepare.validator()
+        self.assertGreater(len(json.dumps(document(oversized), ensure_ascii=False).encode()), runtime.MAX_WORKSPACE_BYTES)
+        for dry_run in (True, False):
+            with self.subTest(dry_run=dry_run):
+                with self.assertRaisesRegex(ValueError, 'smaller than 20 MB'):
+                    prepare.prepare(self.root, document(oversized), second['revision'], dry_run=dry_run)
+                self.assertEqual(self.path.read_bytes(), before)
+                self.assertEqual((self.path.parent/'workspace.previous.json').read_bytes(), backup)
+                self.assertFalse((self.path.parent/'review.sqlite3').exists())
+
     def test_dry_run_validates_without_creating_manifest_or_database(self):
         result = prepare.prepare(self.root, document(collection()), 'new', dry_run=True)
         self.assertFalse(result['written'])
@@ -94,6 +140,65 @@ class Preparation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'overlap existing audit reports'):
             prepare.prepare(self.root, document(collection('audit', ('new-audit',))))
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_removed_items_do_not_release_their_id_high_water_mark(self):
+        prepare.prepare(self.root, document(collection(keys=('old',))), 'new')
+        removed = json.loads(self.path.read_text())
+        original_id = removed['collections'][0]['items'][0]['id']
+        self.assertGreater(removed['next_item_number'], int(original_id[5:]))
+        removed['collections'][0]['items'] = []
+        self.path.write_text(json.dumps(removed))
+        prepare.prepare(self.root, document(collection(keys=('new',))))
+        current = json.loads(self.path.read_text())
+        self.assertNotEqual(current['collections'][0]['items'][0]['id'], original_id)
+
+    def test_removed_manifest_item_cannot_receive_another_items_saved_history(self):
+        prepare.prepare(self.root, document(collection(keys=('old',))), 'new')
+        removed = json.loads(self.path.read_text())
+        original_id = removed['collections'][0]['items'][0]['id']
+        database = self.path.parent/'review.sqlite3'
+        with closing(sqlite3.connect(database)) as conn, conn:
+            conn.execute('CREATE TABLE reviews(id TEXT PRIMARY KEY, draft TEXT)')
+            conn.execute('CREATE TABLE messages(issue TEXT, content TEXT)')
+            conn.execute('CREATE TABLE processing(id TEXT PRIMARY KEY, processed INTEGER)')
+            conn.execute('INSERT INTO reviews VALUES (?,?)', (original_id, 'Original saved draft'))
+            conn.execute('INSERT INTO messages VALUES (?,?)', (original_id, 'Original private discussion'))
+            conn.execute('INSERT INTO processing VALUES (?,1)', (original_id,))
+        selected = self.root/'selected-items.md'
+        selected.write_text(f'## Notes\n\n#### {original_id}\n\nOriginal selection\n\n<!-- issue-desk:end {original_id} -->\n')
+        selected_before = selected.read_bytes()
+        # Even an explicit manual edit removing the watermark cannot recycle history.
+        removed['collections'][0]['items'] = []
+        removed.pop('next_item_number')
+        self.path.write_text(json.dumps(removed))
+        prepare.prepare(self.root, document(collection(keys=('unrelated',))))
+        current = json.loads(self.path.read_text())
+        new_id = current['collections'][0]['items'][0]['id']
+        self.assertNotEqual(new_id, original_id)
+        with closing(sqlite3.connect(database)) as conn, conn:
+            self.assertEqual(conn.execute('SELECT * FROM reviews').fetchall(), [(original_id, 'Original saved draft')])
+            self.assertEqual(conn.execute('SELECT * FROM messages').fetchall(), [(original_id, 'Original private discussion')])
+            self.assertEqual(conn.execute('SELECT * FROM processing').fetchall(), [(original_id, 1)])
+        self.assertEqual(selected.read_bytes(), selected_before)
+        reassign = collection(keys=('another-new-source',))
+        reassign['items'][0]['id'] = original_id
+        before = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'belongs to saved review history'):
+            prepare.prepare(self.root, document(reassign))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_custom_storage_and_selected_file_reserve_historical_ids(self):
+        data = self.root/'custom-data'
+        data.mkdir()
+        with closing(sqlite3.connect(data/'review.sqlite3')) as conn, conn:
+            conn.execute('CREATE TABLE reviews(id TEXT PRIMARY KEY, draft TEXT)')
+            conn.execute('INSERT INTO reviews VALUES (?,?)', ('ITEM-000003', 'Original draft'))
+        output = self.root/'custom-selected.md'
+        output.write_text('#### ITEM-000005\n\nRetained selected item.\n')
+        prepare.prepare(self.root, document(collection(keys=('new',))), 'new', data_dir=data, output=output)
+        current = json.loads(self.path.read_text())
+        self.assertEqual(current['collections'][0]['items'][0]['id'], 'ITEM-000006')
+        self.assertFalse((self.path.parent/'review.sqlite3').exists())
 
     def test_content_without_identity_requires_codex_to_resolve_it(self):
         incoming = collection(keys=('one',))
