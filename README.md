@@ -35,4 +35,4 @@ Other machines checked out at `~/.codex` receive the updated skill with a normal
 
 [`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. Codex asks about the input and review goal, converts the material itself, and creates collection-specific summary and optional grouping prompts. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
 
-[`skills/issue-desk/`](skills/issue-desk/) preserves the previous skill name and launch command. Existing audit-report workspaces, saved reviews, and selected-issues files remain supported. See Review Desk for preparation, startup, and storage details.
+Existing audit-report workspaces, saved reviews, and selected files remain supported. See Review Desk for preparation, startup, and storage details.

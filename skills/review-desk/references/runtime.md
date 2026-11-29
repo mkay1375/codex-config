@@ -20,6 +20,6 @@ Reports and prepared inputs are read at startup. Restart to pick up source chang
 
 Back up the SQLite database and selected Markdown together before a requested migration. Reuse the same root, IDs, database, and selected output. Do not run two servers against the same database/output. Preserve unsaved browser text before restarting, then reload because the write token changes.
 
-The `$issue-desk` skill and its `scripts/server.py` entrypoint forward to Review Desk, so existing launch commands remain valid. Supported audit reports still work without a manifest; supported audit-report collections and prepared collections load together, with conflicting collection/item IDs rejected.
+Start existing workspaces with the Review Desk server. Supported audit reports still work without a manifest; supported audit-report collections and prepared collections load together, with conflicting collection/item IDs rejected.
 
 An existing selected file remains authoritative. Approvals update their own sections; manual edits and clearing the file survive restart. Do not delete the database to troubleshoot: it holds discussions, drafts, group choices, profiles, and processed flags. Removing an item from the input does not authorize deleting its saved selection or history.
