@@ -120,7 +120,9 @@ function drawDetail() {
   const grouping=!!profile?.groups?.length;
   $('.decision-severity').hidden=!grouping;$('.selection-severity').hidden=!grouping;
   document.querySelectorAll('.suggest-group').forEach(button=>{button.hidden=!grouping;button.onclick=()=>startJob('group');});
-  const selectedGroup=unsavedSeverity!==null?unsavedSeverity:(i.review.selected_severity ?? i.severity ?? '');
+  const savedGroup=i.review.selected_severity ?? i.severity ?? '';
+  const selectedGroup=grouping ? (unsavedSeverity!==null?unsavedSeverity:savedGroup) : '';
+  const groupingChanged=selectedGroup!==savedGroup;
   for(const id of ['finding-severity','selection-severity']){
     $(`#${id}`).innerHTML=groupOptions(profile,selectedGroup);$(`#${id}`).value=selectedGroup;
     $(`label[for="${id}"]`).textContent=`${profile?.group_label || 'Group'} in selected file`;
@@ -161,9 +163,9 @@ function drawDetail() {
   $('#draft-text').value = unsaved !== null ? unsaved : i.review.draft;
   $('#draft-text').oninput = () => {localFeedback('#review-feedback','');dirty = true; $('.draft-status').textContent = 'Unsaved edits'; $('#approve').textContent = 'Approve & add to selected'; $('#approve').disabled = false;};
   $('.stale-warning').hidden = !i.review.stale;
-  $('.draft-status').textContent = dirty ? 'Unsaved edits' : reviewStatus(i)==='selected' ? '✓ Approved and saved to selected file' : i.review.draft ? 'Draft saved · awaiting your approval' : 'No draft yet';
-  $('#approve').textContent = reviewStatus(i)==='selected' && !dirty ? '✓ Selected' : 'Approve & add to selected';
-  $('#approve').disabled = reviewStatus(i)==='selected' && !dirty; $('#remove').hidden = reviewStatus(i)!=='selected';
+  $('.draft-status').textContent = dirty ? 'Unsaved edits' : groupingChanged ? 'Grouping changed; approve to update the selected file' : reviewStatus(i)==='selected' ? '✓ Approved and saved to selected file' : i.review.draft ? 'Draft saved · awaiting your approval' : 'No draft yet';
+  $('#approve').textContent = reviewStatus(i)==='selected' && !dirty && !groupingChanged ? '✓ Selected' : 'Approve & add to selected';
+  $('#approve').disabled = reviewStatus(i)==='selected' && !dirty && !groupingChanged; $('#remove').hidden = reviewStatus(i)!=='selected';
   document.querySelectorAll('[data-tab]').forEach(b => {
     b.onclick = () => setTab(b.dataset.tab);
     b.onkeydown = e => {if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return; e.preventDefault(); const tabs = ['finding','discuss','draft'];const index = e.key==='Home'?0:e.key==='End'?2:(tabs.indexOf(tab)+(e.key==='ArrowRight'?1:2))%3;setTab(tabs[index]); $(`[data-tab="${tabs[index]}"]`).focus();};
@@ -217,9 +219,12 @@ async function startJob(kind, question='') {
   } catch(e) {notice(e.message,true);}
 }
 async function refreshIssue(id) {
+  const previousProfile=collectionFor(current());
   const latest = await api('/api/issues');
+  const latestProfile=latest.collections?.find(profile=>profile.id===current()?.project);
+  const setupChanged=previousProfile?.revision!==latestProfile?.revision;
   data = latest; drawNav(); drawGroupFilter();drawList();
-  if (active===id && !dirty) drawDetail(); else updateBusy();
+  if (active===id && (!dirty || setupChanged)) drawDetail(); else updateBusy();
 }
 async function poll() {
   if (!pending) return;

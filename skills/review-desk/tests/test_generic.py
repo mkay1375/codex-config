@@ -157,6 +157,35 @@ class GenericReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reserved'):
             app.update_review('ITEM-0001', 'Text\n<!-- issue-desk:end ITEM-0001 -->', True, 0)
 
+    def test_original_long_item_can_be_selected_then_edited_in_selected_file(self):
+        raw = manifest()
+        original = 'آ' * 600_001  # Supported input larger than the old draft and file limits.
+        raw['collections'][0]['items'][0]['body'] = original
+        (app.DATA / 'workspace.json').write_text(json.dumps(raw, ensure_ascii=False))
+        app.initialize()
+        app.update_review('ITEM-0001', app.ISSUES['ITEM-0001']['body'], True, 0, 'Onboarding')
+        doc = app.selection_document()
+        self.assertGreater(len(doc['content'].encode('utf-8')), 1_000_000)
+        edited = doc['content'].replace(original, original + ' edited')
+        app.save_selection(edited, doc['revision'])
+        self.assertEqual(self.review()['draft'], original + ' edited')
+        self.assertTrue(self.review()['approved'])
+        self.assertTrue(self.review()['processed'])
+
+    def test_selected_size_rejection_preserves_file_reviews_and_processing(self):
+        app.update_review('ITEM-0001', 'Keep the existing selection.', True, 0, 'Onboarding')
+        doc = app.selection_document()
+        before = self.review('ITEM-0002')
+        with patch.object(app, 'MAX_SELECTION_BYTES', len(doc['content'].encode('utf-8')) + 5):
+            with self.assertRaisesRegex(ValueError, 'UTF-8 bytes'):
+                app.update_review('ITEM-0002', 'A second selected item must not exceed the document limit.', True, 0, 'Retention')
+            self.assertEqual(self.review('ITEM-0002'), before)
+            self.assertEqual(app.selection_document(), doc)
+            with self.assertRaisesRegex(ValueError, 'UTF-8 bytes'):
+                app.save_selection(doc['content'] + 'Another note.', doc['revision'])
+        self.assertEqual(app.selection_document(), doc)
+        self.assertEqual(self.review()['draft'], 'Keep the existing selection.')
+
     def test_legacy_reports_coexist_and_ambiguous_collisions_fail(self):
         report = ('| ID | Severity | Area | Finding | Evidence anchor |\n'
                   '|---|---|---|---|---|\n'

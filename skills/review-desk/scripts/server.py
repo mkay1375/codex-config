@@ -31,6 +31,11 @@ PROJECTS = []
 COLLECTIONS = {}
 JOBS = {}
 SEVERITY = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3}
+MAX_ITEM_CHARS = 1_000_000
+MAX_WORKSPACE_BYTES = 20_000_000
+MAX_SELECTION_BYTES = 20_000_000
+# JSON can escape one UTF-8 byte as six ASCII bytes; leave room for request metadata.
+MAX_REQUEST_BYTES = 6 * MAX_SELECTION_BYTES + 100_000
 
 
 def report_detail_body(body):
@@ -159,7 +164,7 @@ def load_workspace():
     if not path.exists():
         issues, projects = load_reports()
         return issues, projects, {project['id']: legacy_profile(project) for project in projects}
-    if path.stat().st_size > 20000000:
+    if path.stat().st_size > MAX_WORKSPACE_BYTES:
         raise ValueError('Prepared workspace must be smaller than 20 MB.')
     issues, projects, collections = validate_manifest(json.loads(path.read_text()))
     if any(ROOT.glob('*-audit-report-*.md')):
@@ -195,7 +200,7 @@ def validate_manifest(raw):
             if item_id in issues:
                 raise ValueError(f'Duplicate item ID: {item_id}')
             title, body = item.get('title'), item.get('body')
-            if not isinstance(title, str) or not title.strip() or len(title) > 1000 or not isinstance(body, str) or not body.strip() or len(body) > 1000000:
+            if not isinstance(title, str) or not title.strip() or len(title) > 1000 or not isinstance(body, str) or not body.strip() or len(body) > MAX_ITEM_CHARS:
                 raise ValueError(f'Item {item_id} needs a title and original text body.')
             group = item.get('group', '')
             if group != '' and group not in profile['groups']:
@@ -408,7 +413,13 @@ def migrate_selection(content):
     return content
 
 
+def validate_selection_size(content):
+    if not isinstance(content, str) or len(content.encode('utf-8')) > MAX_SELECTION_BYTES:
+        raise ValueError(f'Selected file must be text at most {MAX_SELECTION_BYTES:,} UTF-8 bytes.')
+
+
 def write_selection(content):
+    validate_selection_size(content)
     fd, name = tempfile.mkstemp(prefix='.selected-issues-', dir=EXPORT.parent)
     try:
         with os.fdopen(fd, 'w') as handle:
@@ -425,8 +436,7 @@ def export_text(conn):
 
 
 def save_selection(content, revision):
-    if not isinstance(content, str) or len(content.encode()) > 1_000_000:
-        raise ValueError('Selected file must be text smaller than 1 MB.')
+    validate_selection_size(content)
     with LOCK, connect() as conn:
         if selection_document()['revision'] != revision:
             raise ValueError('The selected file changed. Reload it before saving; your edits are still in the editor.')
@@ -448,8 +458,8 @@ def validate_draft(ident, draft):
 def update_review(ident, draft, approve, version, severity=None):
     if severity is not None and severity != '' and severity not in profile_for(ISSUES[ident]['project'])['groups']:
         raise ValueError('Choose one of this collection’s groups, or leave the item ungrouped.')
-    if not isinstance(draft, str) or len(draft) > 60000:
-        raise ValueError('Draft must be text shorter than 60,000 characters.')
+    if not isinstance(draft, str) or len(draft) > MAX_ITEM_CHARS:
+        raise ValueError(f'Draft must be text at most {MAX_ITEM_CHARS:,} characters.')
     if approve:
         validate_draft(ident, draft)
     with LOCK, connect() as conn:
@@ -459,6 +469,7 @@ def update_review(ident, draft, approve, version, severity=None):
             raise ValueError('This issue changed. Reload it before saving. Your edits have been kept in the editor.')
         severity = current['selected_severity'] if severity is None else severity
         content = edit_selection(migrate_selection(selection_document()['content']), ident, draft if approve else None, severity)
+        validate_selection_size(content)
         conn.execute('INSERT INTO selection_severity VALUES (?,?) ON CONFLICT(id) DO UPDATE SET severity=excluded.severity', (ident, severity))
         conn.execute('INSERT INTO reviews VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET draft=excluded.draft, approved=excluded.approved, version=excluded.version, fingerprint=excluded.fingerprint, reserved=excluded.reserved',
                      (ident, draft, int(approve), version + 1, ISSUES[ident]['fingerprint'], draft.strip() if approve else ''))
@@ -516,8 +527,8 @@ def run_job(job_id, ident, kind, question, version):
             answer = output.read_text().strip()
             if not answer:
                 raise RuntimeError('Codex returned an empty answer. Retry the request.')
-            if kind == 'draft' and len(answer) > 60000:
-                raise RuntimeError('Codex returned a draft longer than 60,000 characters. Request a shorter summary.')
+            if kind == 'draft' and len(answer) > MAX_ITEM_CHARS:
+                raise RuntimeError(f'Codex returned a draft longer than {MAX_ITEM_CHARS:,} characters. Request a shorter summary.')
             if kind == 'draft' and profile.get('legacy') and profile['summary_prompt'] == LEGACY_SUMMARY:
                 if not re.fullmatch(r'Problem: [^\n]+\nSolution: [^\n]+', answer) or ident in answer:
                     raise RuntimeError('Codex returned an unexpected draft format. Generate again; expected one Problem line and one Solution line.')
@@ -610,7 +621,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({'error': 'Invalid request origin. Reload the app.'}, 403)
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            if size < 1 or size > 6000000:
+            if size < 1 or size > MAX_REQUEST_BYTES:
                 raise ValueError('Request too large or empty.')
             body = json.loads(self.rfile.read(size))
             path = urlsplit(self.path).path
