@@ -1,4 +1,6 @@
-# Supported report format
+# Legacy audit-report compatibility
+
+This format is supported for existing audit-report workspaces. New Review Desk inputs do not need to follow it; Codex prepares arbitrary material using [workspace-format.md](workspace-format.md).
 
 Put one current report per project in the chosen root, named `PROJECT-audit-report-YYYY-MM-DD.md`. When several exist for a project, the lexically newest filename wins. IDs are unique across reports, uppercase letters/digits/hyphens followed by a numeric suffix.
 

@@ -36,3 +36,18 @@ body{position:fixed;inset:0;height:100dvh;overflow:hidden}
 
 
 .decision-strip{display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:22px}.decision-intro p{margin-top:5px}.decision-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}.decision-severity{display:flex;flex-direction:column;align-items:flex-start;gap:7px}.decision-severity label{font-size:12px;color:var(--muted)}.decision-severity select{min-width:140px;min-height:40px}.decision-buttons{display:flex;gap:10px;align-items:center}.decision-buttons .button{min-height:40px}.decision-strip .decision-hint{margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:12px}@media(max-width:1100px){.decision-actions{grid-template-columns:1fr;gap:14px}.decision-buttons{flex-wrap:wrap}.decision-severity{flex-direction:row;align-items:center;gap:12px}.decision-strip{padding:18px}}@media(max-width:480px){.decision-severity{flex-direction:column;align-items:stretch;gap:7px}.decision-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.decision-buttons .button{padding:9px 8px;font-size:12px}}
+
+/* Collection-specific review setup follows the same quiet, editable workspace. */
+#profile-dialog{width:min(760px,94vw)}
+#profile-form>label,.profile-columns label{display:block;margin:20px 0 7px;font-size:13px;font-weight:600}
+#profile-collection{min-width:180px;max-width:100%}
+#profile-form input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.profile-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px}
+.group-suggestion{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;background:var(--accent-soft);border:1px solid var(--line);border-radius:7px;margin-top:20px}
+.group-suggestion p{margin:0;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.project span:first-child{min-width:0;overflow-wrap:anywhere}.project span:last-child{flex-shrink:0;margin-left:8px}
+.finding-top{flex-wrap:wrap}.finding-top .badge{overflow-wrap:anywhere;max-width:100%}
+.decision-buttons{flex-wrap:wrap;justify-content:flex-end}.decision-actions:has(.decision-severity[hidden]){grid-template-columns:1fr}
+.decision-severity select,.selection-severity select{max-width:100%}
+@media(max-width:780px){.top-actions{max-width:100%}.profile-columns{grid-template-columns:1fr;gap:0}.group-suggestion{align-items:flex-start;flex-direction:column}.project span:first-child{overflow-wrap:normal}.decision-buttons{justify-content:flex-start}}
+@media(max-width:480px){.decision-buttons{grid-template-columns:1fr}.top-actions{width:100%}.topbar{gap:8px}.brand{font-size:19px}.issue-meta .area{max-width:100%;overflow-wrap:anywhere}}

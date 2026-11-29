@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Desk"
+  short_description: "Review any collection and curate selected results"
+  default_prompt: "Use $review-desk to ask about my input, prepare it for review, and open a local review desk."

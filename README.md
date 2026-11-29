@@ -31,6 +31,8 @@ If the commands succeed, replace the copied upstream commit and its link above w
 
 Other machines checked out at `~/.codex` receive the updated skill with a normal `git pull --ff-only`.
 
-## Issue Desk skill
+## Review Desk skill
 
-[`skills/issue-desk/`](skills/issue-desk/) provides a local audit-review app: browse findings, discuss them with Codex, prepare short English drafts, choose selection severity, and curate one editable Markdown file grouped by project and severity. Processed status is tracked separately. Runtime data stays in the chosen report workspace. See the skill for startup and report-format requirements.
+[`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. Codex asks about the input and review goal, converts the material itself, and creates collection-specific summary and optional grouping prompts. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
+
+Existing audit-report workspaces, saved reviews, and selected files remain supported. See Review Desk for preparation, startup, and storage details.
