@@ -32,10 +32,30 @@ def merge_document(current, incoming, reserved_ids=()):
     """Upsert by stable identity, retaining every item absent from this import."""
     if not isinstance(incoming, dict) or incoming.get('version') != 1 or not isinstance(incoming.get('collections'), list):
         raise ValueError('Prepared input needs version 1 and a collections list.')
+    # Reserve explicit identities from the entire import before assigning any IDs.
+    # This is an allocation pool, not historical ownership: valid new explicit IDs
+    # must remain available to their supplied items regardless of input order.
+    incoming_ids = set()
+    for collection in incoming['collections']:
+        if not isinstance(collection, dict) or not isinstance(collection.get('id'), str) or not isinstance(collection.get('items'), list):
+            raise ValueError('Each prepared collection needs an id and items list.')
+        for item in collection['items']:
+            if not isinstance(item, dict):
+                raise ValueError('Each prepared item must be an object.')
+            if 'id' not in item:
+                continue
+            ident = item['id']
+            if not isinstance(ident, str):
+                raise ValueError('Item IDs must be text.')
+            if not re.fullmatch(r'[A-Z][A-Z0-9-]*-\d+', ident):
+                raise ValueError('Codex-prepared items need stable internal IDs such as ITEM-0001.')
+            if ident in incoming_ids:
+                raise ValueError(f'Duplicate prepared item: {ident}')
+            incoming_ids.add(ident)
     result = copy.deepcopy(current if current is not None else {'version': 1, 'collections': []})
     by_collection = {collection['id']: collection for collection in result['collections']}
     seen_collections = set()
-    used_ids = {item['id'] for collection in result['collections'] for item in collection['items']} | set(reserved_ids)
+    used_ids = {item['id'] for collection in result['collections'] for item in collection['items']} | set(reserved_ids) | incoming_ids
     owners = {item['id']: collection['id'] for collection in result['collections'] for item in collection['items']}
     watermark = result.get('next_item_number', 1)
     if type(watermark) is not int or watermark < 1:

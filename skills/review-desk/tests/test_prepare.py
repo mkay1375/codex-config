@@ -75,6 +75,61 @@ class Preparation(unittest.TestCase):
             prepare.prepare(self.root, document(conflict), first['revision'])
         self.assertEqual(json.loads(self.path.read_text()), current)
 
+    def test_explicit_ids_are_reserved_before_automatic_allocation_in_any_order(self):
+        expected = None
+        for cross_collection in (False, True):
+            for explicit_first in (False, True):
+                with self.subTest(cross_collection=cross_collection, explicit_first=explicit_first):
+                    workspace = self.root/f'{cross_collection}-{explicit_first}'
+                    workspace.mkdir()
+                    if cross_collection:
+                        automatic = collection('automatic', ('auto-source',))
+                        explicit = collection('explicit', ('explicit-source',))
+                        explicit['items'][0]['id'] = 'ITEM-000001'
+                        prepared = document(*([explicit, automatic] if explicit_first else [automatic, explicit]))
+                    else:
+                        mixed = collection(keys=('auto-source', 'explicit-source'))
+                        mixed['items'][1]['id'] = 'ITEM-000001'
+                        if explicit_first:
+                            mixed['items'].reverse()
+                        prepared = document(mixed)
+                    first = prepare.prepare(workspace, prepared, 'new')
+                    path = workspace/'.review-desk/workspace.json'
+                    imported = json.loads(path.read_text())
+                    identities = {item['source_key']: item['id'] for group in imported['collections'] for item in group['items']}
+                    self.assertEqual(identities['explicit-source'], 'ITEM-000001')
+                    self.assertNotEqual(identities['auto-source'], 'ITEM-000001')
+                    if expected is None:
+                        expected = identities
+                    self.assertEqual(identities, expected)
+                    # Reimport in the opposite order and retain both identities.
+                    prepared['collections'].reverse()
+                    for group in prepared['collections']:
+                        group['items'].reverse()
+                    prepare.prepare(workspace, prepared, first['revision'])
+                    reimported = json.loads(path.read_text())
+                    self.assertEqual({item['source_key']: item['id'] for group in reimported['collections'] for item in group['items']}, identities)
+
+    def test_duplicate_or_invalid_explicit_ids_are_rejected_before_allocation(self):
+        duplicate = collection(keys=('one', 'two'))
+        for item in duplicate['items']:
+            item['id'] = 'ITEM-000001'
+        with self.assertRaisesRegex(ValueError, 'Duplicate prepared item'):
+            prepare.prepare(self.root, document(duplicate), 'new')
+        self.assertFalse(self.path.exists())
+        cross_a = collection('a', ('one',))
+        cross_b = collection('b', ('two',))
+        for group in (cross_a, cross_b):
+            group['items'][0]['id'] = 'ITEM-000001'
+        with self.assertRaisesRegex(ValueError, 'Duplicate prepared item'):
+            prepare.prepare(self.root, document(cross_a, cross_b), 'new')
+        self.assertFalse(self.path.exists())
+        invalid = collection(keys=('one',))
+        invalid['items'][0]['id'] = 1
+        with self.assertRaisesRegex(ValueError, 'IDs must be text'):
+            prepare.prepare(self.root, document(invalid), 'new')
+        self.assertFalse(self.path.exists())
+
     def test_existing_id_cannot_be_reassigned_to_a_different_source(self):
         first = prepare.prepare(self.root, document(collection(keys=('one',))), 'new')
         before = self.path.read_bytes()
