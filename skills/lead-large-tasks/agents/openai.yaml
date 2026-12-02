@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lead Large Tasks"
+  short_description: "Lead large coding tasks through subagent delegation"
+  default_prompt: "Use $lead-large-tasks to lead this work, delegate substantive work and integrated review to subagents, and commit prerequisites before dependent assignments."
