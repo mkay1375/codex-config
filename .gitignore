@@ -33,6 +33,8 @@
 !/skills/readable-html/**
 !/skills/review-desk/
 !/skills/review-desk/**
+!/skills/report-html/
+!/skills/report-html/**
 
 # Synced skills stay local and are never tracked.
 /skills/synced/
