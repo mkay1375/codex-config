@@ -36,3 +36,7 @@ Other machines checked out at `~/.codex` receive the updated skill with a normal
 [`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. Codex asks about the input and review goal, converts the material itself, and creates collection-specific summary and optional grouping prompts. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
 
 Existing audit-report workspaces, saved reviews, and selected files remain supported. See Review Desk for preparation, startup, and storage details.
+
+## Report HTML skill
+
+[`skills/report-html/`](skills/report-html/) renders reports, research findings, comparisons, and technical or analytical results as one self-contained HTML file. Reports open offline with embedded styles, scripts, data, and assets; the skill includes guidance for source references, responsive and print layouts, accessibility, and browser verification. Use `readable-html` instead for paginated books and manuscripts.

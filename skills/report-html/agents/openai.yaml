@@ -1,0 +1,3 @@
+interface:
+  display_name: "Report HTML"
+  short_description: "Create portable, self-contained HTML reports"
