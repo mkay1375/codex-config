@@ -18,6 +18,17 @@ When designing a UI, design both light and dark modes. Set the default theme
 to System so it follows the user’s operating-system color preference. Verify
 that both modes remain readable and usable.
 
+## Select controls
+
+When creating or changing UI with `<select>` controls, style both the closed
+field and its open picker to fit the surrounding interface. Include typography,
+spacing, borders, corner radii, the arrow, options, and visible focus states.
+For native HTML selects, use `appearance: base-select` on both the select and
+`::picker(select)` where supported. Provide a usable native fallback for
+browsers without customizable select support. Preserve accessible labels,
+keyboard navigation, and selection behavior, and verify the field and open
+picker in the target browser.
+
 ## Persian HTML typography
 
 When creating an HTML file with Persian text, use Vazirmatn for that
