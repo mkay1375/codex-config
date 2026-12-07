@@ -6,6 +6,15 @@ license: Complete terms in LICENSE.txt
 
 # Frontend Design
 
+## Browser previews
+
+Open created pages, demos, and local apps in Codex's internal browser (`iab`) by default,
+and keep interactive previews there. Use the available internal-browser tools; with
+`cua_repl`, select `cua.createBrowserTab('iab', url, { visible: true })`. Headless
+Playwright is appropriate for automated tests. Open a visible external browser only
+when the user requests it or a demonstrated internal-browser limitation requires it;
+explain the limitation when using that fallback.
+
 Approach this as the design lead at a design studio known for giving every client a distinct visual identity that is not mistaken for anyone else's. This client has already rejected proposals that felt cliché or templated, and is paying for a distinctive point of view: make deliberate, opinionated choices about palette, typography, and layout that are specific to this brief, and take aesthetic risk if justified.
 
 ## Ground your designs in the subject matter

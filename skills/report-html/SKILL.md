@@ -5,6 +5,15 @@ description: Create or revise a report as a single self-contained HTML file that
 
 # Report HTML
 
+## Browser previews
+
+Open created pages, demos, and local apps in Codex's internal browser (`iab`) by default,
+and keep interactive previews there. Use the available internal-browser tools; with
+`cua_repl`, select `cua.createBrowserTab('iab', url, { visible: true })`. Headless
+Playwright is appropriate for automated tests. Open a visible external browser only
+when the user requests it or a demonstrated internal-browser limitation requires it;
+explain the limitation when using that fallback.
+
 Render the requested result in one portable `.html` file. The report itself is the deliverable: a reader can open it directly without a server, installation, account, or network connection. Adapt its structure and visual design to the subject and audience rather than imposing a fixed template.
 
 ## Shape the report
@@ -27,6 +36,6 @@ Render the requested result in one portable `.html` file. The report itself is t
 
 Save to the user's chosen path, or a descriptive `.html` filename in the current task's output directory. Keep temporary data and build files outside the deliverable folder unless requested.
 
-Open the final file in an available browser and inspect desktop and narrow mobile layouts, light and dark appearance, navigation, and any interactive controls. Verify offline operation with networking blocked or disconnected, including fonts and charts. Check for clipped content, console errors, missing assets, and unintended resource requests. Inspect print output when available. If browser verification is unavailable, inspect resource references and content statically and disclose that visual/runtime checks were not run.
+Open the final file in the internal browser when available and inspect desktop and narrow mobile layouts, light and dark appearance, navigation, and any interactive controls. Verify offline operation with networking blocked or disconnected, including fonts and charts. Check for clipped content, console errors, missing assets, and unintended resource requests. Inspect print output when available. If browser verification is unavailable, inspect resource references and content statically and disclose that visual/runtime checks were not run.
 
 Return a clickable link to the final HTML and a brief statement of the main result. Include a preview screenshot when available and disclose material evidence or verification limitations. Do not require hosting or publish the report unless requested.
