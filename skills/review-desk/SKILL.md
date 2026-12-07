@@ -5,15 +5,6 @@ description: Turn user-provided material into a local review queue, discuss item
 
 # Review Desk
 
-## Browser previews
-
-Open created pages, demos, and local apps in Codex's internal browser (`iab`) by default,
-and keep interactive previews there. Use the available internal-browser tools; with
-`cua_repl`, select `cua.createBrowserTab('iab', url, { visible: true })`. Headless
-Playwright is appropriate for automated tests. Open a visible external browser only
-when the user requests it or a demonstrated internal-browser limitation requires it;
-explain the limitation when using that fallback.
-
 Use the bundled app to review a collection of items and decide what to keep. Items can be ideas, feedback, tasks, findings, proposals, or other material. Reviewing and selecting does not authorize implementing or publishing them.
 
 ## Prepare the input with the user
@@ -41,7 +32,7 @@ Run the installed skill's server with an explicit workspace path:
 python3 <skill-directory>/scripts/server.py --root <workspace-folder> --port 8765
 ```
 
-Python 3.10+ is required; there are no third-party runtime packages. Choose another port if occupied. Open the returned localhost URL in the internal browser and keep the server running while the user reviews. Do not stop unrelated services. For storage, migration, and troubleshooting details, read [references/runtime.md](references/runtime.md).
+Python 3.10+ is required; there are no third-party runtime packages. Choose another port if occupied. Open the returned localhost URL in the available browser and keep the server running while the user reviews. Do not stop unrelated services. For storage, migration, and troubleshooting details, read [references/runtime.md](references/runtime.md).
 
 ## Review workflow
 

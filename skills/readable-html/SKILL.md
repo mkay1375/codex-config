@@ -5,15 +5,6 @@ description: Turn long text, a manuscript, or an extracted document into a self-
 
 # Readable HTML
 
-## Browser previews
-
-Open created pages, demos, and local apps in Codex's internal browser (`iab`) by default,
-and keep interactive previews there. Use the available internal-browser tools; with
-`cua_repl`, select `cua.createBrowserTab('iab', url, { visible: true })`. Headless
-Playwright is appropriate for automated tests. Open a visible external browser only
-when the user requests it or a demonstrated internal-browser limitation requires it;
-explain the limitation when using that fallback.
-
 Deliver one portable `.html` file based on [assets/reader-template.html](assets/reader-template.html). Keep the approved reading interface; replace its content rather than redesigning it. Fonts, styles, scripts, icons, and document data belong inside the file. Reading must work offline; only the user-triggered ChatGPT action opens an external site.
 
 ## Prepare the text
@@ -59,7 +50,7 @@ Preserve these template behaviors:
 
 ## Verify and deliver
 
-Run the helper on representative input and open the generated artifact in the internal browser when available. Check the invariants that matter to the supplied document:
+Run the helper on representative input and open the generated artifact in a browser when available. Check the invariants that matter to the supplied document:
 
 - Every source passage appears exactly once, in order, and every TOC item lands on its proper first page. Inspect around chapter transitions and manually curated boundaries.
 - At mobile width (~390 px, also check 320 px) and desktop width, no horizontal overflow or unreachable controls. Check one RTL and one LTR input if language behavior changed.
