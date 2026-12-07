@@ -79,6 +79,11 @@ blocker instead of posting a completed review marker.
 - Create the PR against the intended base. Use `gh pr create` on GitHub or `glab mr create`
   on GitLab with explicit source/target branches and repository as needed. Check for an
   existing request for this branch before retrying creation to avoid duplicates.
+- When the task is complete and required checks and review have passed, create the PR/MR
+  ready for review, without `--draft` or a draft title. Use draft status only for incomplete
+  work with a disclosed blocker as described above. If an existing request is a draft and
+  the work is now complete, mark it ready with `gh pr ready <n>` on GitHub or
+  `glab mr update <n> --ready` on GitLab; do not leave completed work in draft status.
 - Write a concise title and description explaining the problem, resulting behavior,
   validation actually performed, and any limitations. For multiline CLI bodies, use a
   temporary file and `--body-file` when supported, or a structured API body with actual
