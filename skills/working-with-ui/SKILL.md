@@ -5,6 +5,15 @@ description: Apply theme, UI delivery, and Persian typography preferences when c
 
 # Working with UI
 
+## Browser previews
+
+Open created pages, demos, and local apps in Codex's internal browser (`iab`) by default,
+and keep interactive previews there. Use the available internal-browser tools; with
+`cua_repl`, select `cua.createBrowserTab('iab', url, { visible: true })`. Headless
+Playwright is appropriate for automated tests. Open a visible external browser only
+when the user requests it or a demonstrated internal-browser limitation requires it;
+explain the limitation when using that fallback.
+
 ## UI changes
 
 When changing an application's UI, include screenshots of the updated
