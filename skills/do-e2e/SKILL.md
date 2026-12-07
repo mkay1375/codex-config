@@ -116,11 +116,6 @@ repeated concurrent changes instead of certifying a moving head or overwriting o
 
 ## 6. Give the user the PR
 
-For completed work, before reporting completion, query the hosting service and verify
-the PR/MR is ready for review (`isDraft: false` on GitHub or `draft: false` on GitLab). If it is still a draft,
-mark it ready and verify again. If that fails, report the concrete blocker and remaining
-draft status instead of claiming the workflow completed.
-
 Lead the final response with the clickable PR/MR link. Briefly state what changed, critical
 fixes if any, validation results, and pending or failed checks. Include the worktree path and
 branch so the user can continue locally. Preserve the worktree and branch unless cleanup is
