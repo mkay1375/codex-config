@@ -74,13 +74,3 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/sk
 If the commands succeed, replace the copied upstream commit and its link above with the printed SHA. Preserve the upstream license and supporting files. Review `git diff` and `git status --short`, then commit and push the skill files and README together. You can then remove the temporary directory with `rm -rf "$upstream_dir"`.
 
 Other machines checked out at `~/.agents` receive the updated skill with a normal `git pull --ff-only`.
-
-## Review Desk skill
-
-[`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. The assistant prepares the material for review and creates prompts for summaries and optional grouping. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
-
-Existing audit-report workspaces, saved reviews, and selected files remain supported. See Review Desk for preparation, startup, and storage details.
-
-## Report HTML skill
-
-[`skills/report-html/`](skills/report-html/) renders reports, research findings, comparisons, and technical or analytical results as one self-contained HTML file. Reports open offline with embedded styles, scripts, data, and assets; the skill includes guidance for source references, responsive and print layouts, accessibility, and browser verification. Use `readable-html` instead for paginated books and manuscripts.
