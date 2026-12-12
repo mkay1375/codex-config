@@ -1,25 +1,52 @@
 # dot-agents
 
-Shared Codex instructions and skills for frontend design, code review, testing, and repository maintenance.
+Personal instructions and reusable [Agent Skills](https://agentskills.io/) for coding assistants. The collection covers frontend design, testing, code review, repository maintenance, and writing reports.
 
-## Installation and syncing
+## Compatibility
 
-Codex discovers [user skills](https://developers.openai.com/codex/skills/) in `~/.agents/skills`. Clone this repository once per OS user into an unused `~/.agents` directory.
+The table shows how each harness finds user-level skills and instructions with its default settings. The two lookups are independent. A harness can discover every skill here without reading [AGENTS.md](AGENTS.md).
+
+| Harness | Discovers `~/.agents/skills/` automatically? | Global instructions |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/skills/) | Yes | [`$CODEX_HOME/AGENTS.md`](https://developers.openai.com/codex/guides/agents-md/) (default `~/.codex/AGENTS.md`) |
+| [OpenCode](https://opencode.ai/docs/skills/) | Yes | [`~/.config/opencode/AGENTS.md`](https://opencode.ai/docs/instructions/) |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | Yes | [`~/.gemini/GEMINI.md`](https://geminicli.com/docs/cli/gemini-md/) |
+| [Claude Code](https://code.claude.com/docs/en/skills) | No. Link individual skills under `~/.claude/skills/`. | [`~/.claude/CLAUDE.md`](https://code.claude.com/docs/en/memory) |
+
+Some workflows depend on specific tools. [Review Desk](skills/review-desk/) uses a signed-in Codex CLI for discussion and generation. [Working with UI](skills/working-with-ui/) defaults to the Codex internal browser. [Do E2E](skills/do-e2e/) and [Merge PRs](skills/merge-prs/) include Codex review steps. Check each skill’s `SKILL.md` before using it with another harness.
+
+## Installation
+
+Clone once per OS user. If `~/.agents` already contains files, review and merge them before installing.
 
 ```sh
 git clone https://github.com/mkay1375/dot-agents.git ~/.agents
 ```
 
-Codex reads [global instructions](https://developers.openai.com/codex/guides/agents-md/) from each Codex home. Link the shared file in each profile you use. Review and merge any existing instructions first. These commands leave existing files in place.
+For harnesses with automatic discovery, this completes skill installation. For Claude Code, link the skills you want individually. For example, to install [Report HTML](skills/report-html/), run
+
+```sh
+mkdir -p ~/.claude/skills
+ln -s ~/.agents/skills/report-html ~/.claude/skills/report-html
+```
+
+### Optional shared instructions
+
+The shared [AGENTS.md](AGENTS.md) currently asks the assistant to read a neighboring `RTK.md` if present. To use it, choose the lines for your installed profiles below. Make sure each destination directory exists. If you already have an instructions file, merge the guidance manually to preserve your existing rules.
 
 ```sh
 ln -s ~/.agents/AGENTS.md ~/.codex/AGENTS.md
 ln -s ~/.agents/AGENTS.md ~/.chatgpt-business/codex/AGENTS.md
+ln -s ~/.agents/AGENTS.md ~/.config/opencode/AGENTS.md
+ln -s ~/.agents/AGENTS.md ~/.gemini/GEMINI.md
+ln -s ~/.agents/AGENTS.md ~/.claude/CLAUDE.md
 ```
 
-Keep optional `RTK.md` files, hooks, system skills, settings, and account data in their respective Codex homes. Remove duplicate copies of shared skills from each profile after checking for local changes.
+Keep optional `RTK.md` files, hooks, system skills, settings, and account data in their respective profile directories.
 
-Update all profiles with `git -C ~/.agents pull --ff-only`. Start a new session to pick up changed instructions.
+## Updates
+
+Run `git -C ~/.agents pull --ff-only` to update the shared checkout. Start a new session to pick up changed instructions. If you merged instructions manually, review changes to `AGENTS.md` when you pull.
 
 The repository uses a `.gitignore` allowlist. When adding a skill, allow both its directory and its contents.
 
@@ -50,7 +77,7 @@ Other machines checked out at `~/.agents` receive the updated skill with a norma
 
 ## Review Desk skill
 
-[`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. Codex asks about the input and review goal, converts the material itself, and creates collection-specific summary and optional grouping prompts. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
+[`skills/review-desk/`](skills/review-desk/) turns user-provided material into a local review queue. The assistant prepares the material for review and creates prompts for summaries and optional grouping. The app supports discussion, editable drafts, selected results in one Markdown file, and processed status with automatic navigation to the next item. Inputs need no prescribed format; runtime data stays in the chosen workspace.
 
 Existing audit-report workspaces, saved reviews, and selected files remain supported. See Review Desk for preparation, startup, and storage details.
 
