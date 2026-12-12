@@ -1,10 +1,27 @@
-# Codex Config
+# dot-agents
 
-Personal Codex instructions and skills for frontend design, repository cleanup, behavior-preserving code pruning, and PR merging.
+Shared Codex instructions and skills for frontend design, code review, testing, and repository maintenance.
 
 ## Installation and syncing
 
-This repository is checked out directly at `~/.codex`. Skills under `skills/` are therefore already in the user skills directory; no symlinks or copy step are needed. On another machine with the same setup, run `git -C ~/.codex pull --ff-only` to receive committed and pushed updates.
+Codex discovers [user skills](https://developers.openai.com/codex/skills/) in `~/.agents/skills`. Clone this repository once per OS user into an unused `~/.agents` directory.
+
+```sh
+git clone https://github.com/mkay1375/dot-agents.git ~/.agents
+```
+
+Codex reads [global instructions](https://developers.openai.com/codex/guides/agents-md/) from each Codex home. Link the shared file in each profile you use. Review and merge any existing instructions first. These commands leave existing files in place.
+
+```sh
+ln -s ~/.agents/AGENTS.md ~/.codex/AGENTS.md
+ln -s ~/.agents/AGENTS.md ~/.chatgpt-business/codex/AGENTS.md
+```
+
+Keep optional `RTK.md` files, hooks, system skills, settings, and account data in their respective Codex homes. Remove duplicate copies of shared skills from each profile after checking for local changes.
+
+Update all profiles with `git -C ~/.agents pull --ff-only`. Start a new session to pick up changed instructions.
+
+The repository uses a `.gitignore` allowlist. When adding a skill, allow both its directory and its contents.
 
 ## Frontend design skill
 
@@ -19,7 +36,7 @@ This repository is checked out directly at `~/.codex`. Skills under `skills/` ar
 Start with a clean working tree. Run these commands in a shell with Git and rsync installed. They download upstream into a temporary directory and replace only the copied skill folder, including removal of files deleted upstream:
 
 ```sh
-cd ~/.codex
+cd ~/.agents
 upstream_dir=$(mktemp -d)
 git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/skills.git "$upstream_dir" &&
   git -C "$upstream_dir" sparse-checkout set skills/frontend-design &&
@@ -29,7 +46,7 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/sk
 
 If the commands succeed, replace the copied upstream commit and its link above with the printed SHA. Preserve the upstream license and supporting files. Review `git diff` and `git status --short`, then commit and push the skill files and README together. You can then remove the temporary directory with `rm -rf "$upstream_dir"`.
 
-Other machines checked out at `~/.codex` receive the updated skill with a normal `git pull --ff-only`.
+Other machines checked out at `~/.agents` receive the updated skill with a normal `git pull --ff-only`.
 
 ## Review Desk skill
 
